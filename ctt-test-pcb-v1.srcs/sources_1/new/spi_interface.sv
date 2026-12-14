@@ -9,13 +9,13 @@
 // Project Name: 
 // Target Devices: 
 // Tool Versions: 
-// Description: 
+// Description: ADC124S101CIMM/NOPB SPI communication with Digilent Nexys A7-100T
 // 
 // Dependencies: 
 // 
 // Revision:
 // Revision 0.01 - File Created
-// Additional Comments:
+// Additional Comments: ADC datasheet: https://www.ti.com/lit/ds/symlink/adc124s101.pdf?HQS=dis-dk-null-digikeymode-dsf-pf-null-wwe&ts=1797260982244
 // 
 //////////////////////////////////////////////////////////////////////////////////
 
@@ -23,13 +23,14 @@
 module spi_interface #(
     parameter int CLK_FREQ_HZ       = 100_000_000,  //board clock built-in
     parameter int SCLK_FREQ_HZ      = 12_500_000,   //ADC spec: 8-16MHz
-    parameter int SAMPLE_RATE_HZ    = 500_000       //ADC spec: 500k-1M sps
+    parameter int SAMPLE_RATE_HZ    = 500_000,      //ADC spec: 500k-1M sps
+    parameter int CHANNEL           = 0             //ADC input: 0=IN1, 1=IN2, 2=IN3, 3=IN4
 )(
     input logic         clk,                        //board clock
-    input logic         din,                        //ADC's DOUT pin
+    output logic        din = 1'b0,                 //ADC's DIN pin
     output logic        sclk,                       //to ADC
     output logic        cs = 1'b1,                  //initialize CS=high
-    output logic        dout,                       //ADC's DIN pin
+    input logic         dout,                       //ADC's DOUT pin
     output logic [11:0] data,
     output logic        data_valid,
     output logic [3:0]  count = 4'd0                //4-bit counter to keep track of position in frame
@@ -44,16 +45,21 @@ module spi_interface #(
     localparam int DIV_W = $clog2(SCLK_HALF);           //numbers of bits needed
     localparam int GAP_W = $clog2(GAPS_CLKS + 1);       //numbers of bits needed fo gap counter
     
+    //channel address (DIN): ADD2 ADD1 ADD0
+    localparam logic [2:0] ADDR = CHANNEL;
+    
+    //start-up delay; wait for STARTUP_TICKS clk cycles, then pull CS low
     localparam int STARTUP_TICKS = 2;
     logic [$clog2(STARTUP_TICKS):0] startup_cnt = '0;
     
     logic [DIV_W-1:0]   div_cnt = '0;
     logic               sclk_raw = 1'b1;
     
-    /*clock divider: for every FPGA (fast) clock tick, if the counter is at 3,
-    reset the counter to 0 and flip the slow clock; otherwise add 1 to counter*/
+    /*clock divider: while CS is high, hold SCLK high and counter at 0;
+    otherwise, for each clk tick: if counter = SCLK_HALF-1 (3 at 12.5MHz), 
+    reset to 0 and flip sclk_raw; else add 1*/
     always_ff @(posedge clk) begin
-        if (cs) begin           //If CS is high, don't start SCLK yet
+        if (cs) begin
             div_cnt <= '0;
             sclk_raw <= 1'b1;
         end else if(div_cnt == SCLK_HALF - 1) begin
@@ -86,5 +92,15 @@ module spi_interface #(
             count <= count + 4'd1;
     end
     
+    always_ff @(posedge clk) begin
+        if(sclk_fall) begin
+            case (count)
+                4'd2: din <= ADDR[2];   //starts cycle 3: ADD2
+                4'd3: din <= ADDR[1];   //starts cycle 4: ADD1
+                4'd4: din <= ADDR[0];   //starts cycle 5: ADD0
+                default: din <= 1'b0;   //don't care
+            endcase
+        end
+    end
     
 endmodule

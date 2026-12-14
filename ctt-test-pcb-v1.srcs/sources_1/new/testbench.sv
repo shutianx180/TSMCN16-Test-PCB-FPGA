@@ -23,14 +23,14 @@
 
 module testbench;
     logic           clock   = 1'b0;
-    logic           din_sig = 1'b0;
-    logic           sclk_sig, dout_sig, cs_sig, data_valid_sig;
+    logic           dout_sig = 1'b0;
+    logic           sclk_sig, din_sig, cs_sig, data_valid_sig;
     logic [11:0]    data_sig;
     logic [3:0]     count_sig;
     
-    always #5 clock = ~clock; //1MHz clock, toggle every 500ns
+    always #5 clock = ~clock; //100MHz clock, toggle every 5ns
     
-    spi_interface spi_interface_inst (
+    spi_interface #(.CHANNEL(2)) spi_interface_inst (
         .clk        (clock),
         .din        (din_sig),
         .sclk       (sclk_sig),
@@ -42,7 +42,7 @@ module testbench;
     );
     
     initial begin
-        #5_000 $finish;        //5us = 5 clock cycles
+        #5_000 $finish;        //5us = 500 clock cycles
     end
     
 
