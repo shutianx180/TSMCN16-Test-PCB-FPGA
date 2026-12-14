@@ -23,7 +23,7 @@
 
 module testbench;
     logic           clock   = 1'b0;
-    logic           dout_sig = 1'b0;
+    logic           dout_sig;
     logic           sclk_sig, din_sig, cs_sig, data_valid_sig;
     logic [11:0]    data_sig;
     logic [3:0]     count_sig;
@@ -40,11 +40,18 @@ module testbench;
         .data_valid (data_valid_sig),
         .count      (count_sig)
     );
+   
     
-    initial begin
-        #5_000 $finish;        //5us = 500 clock cycles
+    adc124s101_model #(.VALUE(12'hABC), .T_ACC(30)) adc_model(
+        .cs     (cs_sig),
+        .sclk   (sclk_sig),
+        .din    (din_sig),
+        .dout   (dout_sig)
+    );
+    
+        initial begin
+        #10_000 $finish;        //5us = 500 clock cycles
     end
-    
 
 endmodule
 `default_nettype wire
