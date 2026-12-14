@@ -31,8 +31,8 @@ module spi_interface #(
     output logic        sclk,                       //to ADC
     output logic        cs = 1'b1,                  //initialize CS=high
     input logic         dout,                       //ADC's DOUT pin
-    output logic [11:0] data,
-    output logic        data_valid,
+    output logic [11:0] data = '0,
+    output logic        data_valid = 1'b0,
     output logic [3:0]  count = 4'd0                //4-bit counter to keep track of position in frame
 );
 
@@ -103,4 +103,21 @@ module spi_interface #(
         end
     end
     
+    //sclk at rising edge 0->1, most stable time to read ADC_DOUT
+    logic sclk_rise;
+    assign sclk_rise = (div_cnt == SCLK_HALF - 1) && !sclk_raw;
+    
+    //DOUT receiver: shift in one bit per sclk rising edge
+    logic [15:0] rx_shift = '0;
+    
+    always_ff @(posedge clk) begin
+        data_valid <= 1'b0;                     //default or base case: no new data this tick
+        if(sclk_rise) begin
+            rx_shift <= {rx_shift[14:0], dout}; //shift left
+            if(count == 4'd0) begin             //rising edge of cycle 16: last bit
+                data <= {rx_shift[10:0], dout}; //DB11...DB1, DB0 is still in dout
+                data_valid <= 1'b1;             //new sample ready
+            end
+        end
+    end
 endmodule
